@@ -3,7 +3,7 @@
 # the same thing by hand, command for command.
 #
 # It checks the tools, copies the game from your CD (DOS version) into game\,
-# writes a silent RESOURCE.CFG, lifts SIERRA.EXE and its drivers to C, builds
+# writes a RESOURCE.CFG for a Sound Blaster, lifts SIERRA.EXE and its drivers to C, builds
 # build\gk1.exe and leaves a shortcut to it in this folder. Each step is
 # skipped when its output already exists (-Force redoes them), so a rerun after
 # a failure resumes. Everything it does goes to setup.log. Nothing of the game
@@ -171,11 +171,14 @@ if ((Test-Path 'game\SIERRA.EXE') -and (Test-Path 'game\RESOURCE.000') -and -not
   if ($img) { Dismount-DiskImage -ImagePath $img.ImagePath | Out-Null }
 }
 # The CD's own RESOURCE.CFG is the installer's. This one is what INSTALL
-# writes for VGA with no sound: the silent drivers are the ones lifted.
-if (-not (Test-Path 'game\.recomp-cfg') -or $Force) {
-  Say "  Writing RESOURCE.CFG (VGA, no music, no speech)"
-  Set-Content -Path 'game\RESOURCE.CFG' -Encoding ASCII -Value @('videoDrv = VGA.DRV', 'soundDrv = MIDNONE.DRV', 'audioDrv = DACNONE.DRV', 'joyDrv = NO', 'patchDir = PATCHES')
-  Set-Content -Path 'game\.recomp-cfg' -Value 'RESOURCE.CFG written by tools\setup.ps1'
+# writes for VGA and a Sound Blaster: the AdLib music driver and the Sound
+# Blaster speech driver, lifted with the interpreter, on pcrecomp's emulated
+# card. A copy set up before sound (the silent drivers) is moved over.
+$cfgMark = 'RESOURCE.CFG written by tools\setup.ps1 (Sound Blaster)'
+if (-not (Test-Path 'game\.recomp-cfg') -or $Force -or (Get-Content 'game\.recomp-cfg' -Raw).Trim() -ne $cfgMark) {
+  Say "  Writing RESOURCE.CFG (VGA, AdLib music, Sound Blaster speech)"
+  Set-Content -Path 'game\RESOURCE.CFG' -Encoding ASCII -Value @('videoDrv = VGA.DRV', 'soundDrv = ADL.DRV', 'audioDrv = DACBLAST.DRV', 'joyDrv = NO', 'patchDir = PATCHES')
+  Set-Content -Path 'game\.recomp-cfg' -Value $cfgMark
 }
 
 # ---------------------------------------------------------------- lift
@@ -198,6 +201,6 @@ $s.Save()
 if (-not (Test-Path $lnk)) { Fail "the shortcut was not made." }
 Say "  $lnk"
 Write-Host ""
-Say "Done. Double-click 'Gabriel Knight' in this folder to run it. It plays day 1 in Gabriel's bookshop, with no sound yet (README, Status)." 'Green'
+Say "Done. Double-click 'Gabriel Knight' in this folder to run it. It plays day 1 in Gabriel's bookshop, with its music and sound (README, Status)." 'Green'
 Pause-End
 exit 0

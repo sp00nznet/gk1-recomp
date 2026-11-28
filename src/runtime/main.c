@@ -8,8 +8,14 @@
  * composes, the keyboard and mouse into it, and the switches test runs use.
  *
  *   gk1 [--game DIR] [--headless] [--seconds S] [--shot S FILE]...
- *       [--keys "S:key,S:key,..."] [--log]
+ *       [--keys "S:key,S:key,..."] [--log] [--mute] [--wav FILE]
  *       [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]
+ *
+ * Sound: the interpreter's own drivers, ADL.DRV (the AdLib's FM music) and
+ * DACBLAST.DRV (the Sound Blaster's speech and effects), lifted with it, drive
+ * pcrecomp's emulated card (sb.c) at DACBLAST's defaults, 220h, IRQ 5, DMA 1;
+ * RESOURCE.CFG names them. --mute (or PCRECOMP_MUTE=1) opens no sound device,
+ * and --wav FILE then writes the mix.
  *
  * --keys presses a key at S seconds of guest time: enter space esc up down
  * left right ctrl alt shift tab y n f1..f10, 1..9, a..z; key+S holds it S seconds.
@@ -23,6 +29,8 @@
 #include <string.h>
 
 #include "dos32.h"
+#include "audio.h"
+#include "sb.h"
 #include "present/present.h"
 
 extern const uint32_t recomp_image_base, recomp_image_size, recomp_image_stack, recomp_entry_va;
@@ -155,12 +163,15 @@ static int gk_frame(present_frame* f) {
  * current verb) and B the right (the next verb). */
 #define PAD_KEYS "; Gabriel Knight's Xbox controller (pcrecomp's mapper)\r\npointer = left_stick\r\na = MOUSE1\r\nb = MOUSE2\r\n"
 
+static void gk_mute(int on) { audio_master(on ? 0 : 127); }
+
 present_hooks present_title = {
     .name = "Gabriel Knight",
     .section = "display",
     .frame = gk_frame,
     .key = dos32_key,
     .mouse = dos32_mouse,
+    .mute = gk_mute,
 };
 
 static DWORD WINAPI game_thread(LPVOID p) {
@@ -173,6 +184,8 @@ static DWORD WINAPI game_thread(LPVOID p) {
 
 int main(int argc, char** argv) {
     const char* game = "game";
+    const char* wav = NULL;
+    int mute = getenv("PCRECOMP_MUTE") && atoi(getenv("PCRECOMP_MUTE"));
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);   /* the presenter's lines, in order, in a redirected log */
     present_load_settings();             /* gk1.ini; the options below override it */
@@ -180,6 +193,8 @@ int main(int argc, char** argv) {
         if (!strcmp(argv[i], "--headless")) headless = 1;
         else if (present_arg(argc, argv, &i)) {}   /* --scale, --fullscreen, --gdi... */
         else if (!strcmp(argv[i], "--log")) cfg.log = 1;
+        else if (!strcmp(argv[i], "--mute")) mute = 1;
+        else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav = argv[++i];
         else if (!strcmp(argv[i], "--game") && i + 1 < argc) game = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "--shot") && i + 2 < argc && nshots < 16) {
@@ -187,7 +202,7 @@ int main(int argc, char** argv) {
             GetFullPathNameA(argv[++i], MAX_PATH, shots[nshots++].what, NULL);
         } else if (!strcmp(argv[i], "--keys") && i + 1 < argc) nkeys = parse_due(argv[++i], keys, nkeys, 64);
         else {
-            printf("usage: gk1 [--game DIR] [--headless] [--seconds S] [--shot S FILE] [--keys \"S:key,...\"] [--log]\n"
+            printf("usage: gk1 [--game DIR] [--headless] [--seconds S] [--shot S FILE] [--keys \"S:key,...\"] [--log] [--mute] [--wav FILE]\n"
                    "           [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]\n");
             return 1;
         }
@@ -209,6 +224,10 @@ int main(int argc, char** argv) {
     QueryPerformanceCounter(&qp0);
     dos32_on_retrace = on_retrace;
     printf("Gabriel Knight recomp: %s as C:\\\n", root);
+
+    audio_init(headless || mute);        /* a sound device unless headless or muted */
+    audio_pump(wav);                     /* without one, the mix at the clock's pace (and --wav) */
+    sb_init(0x220, 5, 1);                /* DACBLAST.DRV's card when BLASTER is not set */
 
     HANDLE t = CreateThread(NULL, 256u << 20, game_thread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (headless) { WaitForSingleObject(t, INFINITE); return (int)exit_code; }

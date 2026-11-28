@@ -87,21 +87,57 @@ def bound_le(data):
 # Drivers SIERRA.EXE loads from files at run time and calls: lifted ahead of
 # time, each at a base of its own. pcrecomp's dos32 maps a call into the buffer
 # the file was read into (or a cs-relative offset while cs is that buffer) to
-# the lifted copy. Only the silent ones: the build runs muted.
-DRIVERS = [('MIDNONE.DRV', 0x60000000), ('DACNONE.DRV', 0x60100000)]
+# the lifted copy. RESOURCE.CFG picks one of each: the silent pair, or the
+# AdLib's music and the Sound Blaster's digital audio (speech and effects),
+# which drive pcrecomp's emulated card (sb.c).
+DRIVERS = [('MIDNONE.DRV', 0x60000000), ('DACNONE.DRV', 0x60100000),
+           ('ADL.DRV', 0x60200000), ('DACBLAST.DRV', 0x60300000)]
 
 
 def driver_entries(d):
-    """A Sierra driver's entry points. Sound drivers (a short jmp) dispatch
-    through `mov ebp, cs:[ebp+TABLE]`; DAC drivers start at 0x28."""
+    """A Sierra driver's entry points. Sound drivers (a short jmp past their
+    name) dispatch through `mov ebp, cs:[ebp+TABLE]` at the jump's target.
+    DAC drivers (jno/jo past their name) dispatch through `shl ebx, 2; mov
+    ebx, [ebx+TABLE]` and add their base; the interrupt handlers they install
+    are `mov esi, HANDLER; add esi, [BASE]`."""
     import struct
-    if d[:2] == bytes([0xEB, 0x1D]):
-        ents, tab = [0, 0x1F], struct.unpack_from('<I', d, 0x28)[0]
-        while tab + 4 <= len(d) and struct.unpack_from('<I', d, tab)[0] < len(d):
+    def table(tab, ents):
+        while tab + 4 <= len(d) and 0 < struct.unpack_from('<I', d, tab)[0] < len(d):
             ents.append(struct.unpack_from('<I', d, tab)[0])
             tab += 4
+    if d[0] == 0xEB:
+        at = 2 + d[1]
+        if d[at + 6:at + 9] != bytes([0x2E, 0x8B, 0xAD]):
+            sys.exit('run_lift: a sound driver without its dispatch at 0x%X' % at)
+        ents = [0, at]
+        table(struct.unpack_from('<I', d, at + 9)[0], ents)
         return sorted(set(ents))
-    return [0, 0x28]
+    if d[0] == 0x71 and d[2] == 0x70:
+        at = 2 + d[1]
+        ents = [0, at]
+        k = d.find(bytes([0xC1, 0xE3, 0x02, 0x8B, 0x9B]), at, at + 0x100)
+        if k >= 0:
+            table(struct.unpack_from('<I', d, k + 5)[0], ents)
+        for k in range(len(d) - 10):
+            if d[k] == 0xBE and d[k + 5:k + 7] == bytes([0x03, 0x35]):
+                h = struct.unpack_from('<I', d, k + 1)[0]
+                if 0 < h < len(d):
+                    ents.append(h)
+        return sorted(set(ents))
+    sys.exit('run_lift: a driver of no known layout')
+
+
+# DACBLAST.DRV finds where it was loaded from its own return address: callers
+# do `mov esi, <their return offset>; call 0x1A1`, and 0x1A1 does `sub esi,
+# [esp]; neg esi`, then loads ds from the selector it keeps at base+0x150. A
+# lifted call pushes a marker, not the return address, so the lifted copy reads
+# the base where the interpreter keeps it instead: SIERRA.EXE stores the audio
+# driver's address at 0x486C2C (0x4031D0) and calls it through that. The same
+# 25 bytes: the dword compare is the word's (0x152 stays 0 until 0x150 is set),
+# and `mov ds` needs no operand-size prefix. The module table keeps the file's
+# own bytes, which dos32 matches the loaded file against.
+DRIVER_PATCHES = {'DACBLAST.DRV': [(0x1A1, bytes.fromhex('2B3424F7DE662E83BE5001000000740866' '2E8E9E50010000C3'),
+                                    bytes.fromhex('2E8B352C6C4800' '2E83BE5001000000' '7407' '2E8E9E50010000' 'C3'))]}
 
 
 def lift_drivers(game, md):
@@ -109,8 +145,14 @@ def lift_drivers(game, md):
     fns, mods = [], []
     for name, base in DRIVERS:
         d = open(os.path.join(game, name), 'rb').read()
-        for a, e in recover_functions(d, 0, len(d), [], forced=driver_entries(d)):
-            fns.append((base + a, base + e, d, base))
+        code = bytearray(d)
+        for at, was, now in DRIVER_PATCHES.get(name, []):
+            if bytes(code[at:at + len(was)]) != was:
+                sys.exit('run_lift: %s at 0x%X is not the shipped code' % (name, at))
+            code[at:at + len(now)] = now
+        code = bytes(code)
+        for a, e in recover_functions(code, 0, len(code), [], forced=driver_entries(code)):
+            fns.append((base + a, base + e, code, base))
         mods.append((name, base, d))
     return fns, mods
 
@@ -225,6 +267,11 @@ def main():
             chunk = []
     dfns, mods = lift_drivers(os.path.dirname(args.exe), md)
     dl = Lifter(lifted={a for a, _, _, _ in dfns}, dos=True)
+    # DACBLAST.DRV runs on ds = an alias whose base is its own (set up at init,
+    # reloaded by its interrupt handlers), so every driver function's data
+    # operands go through DS_BASE, not only those of the functions that load
+    # ds. The others run on the interpreter's flat ds, where that is the same.
+    dl.ds_function = lambda instructions: True
     for addr, end, d, base in dfns:
         name = 'sub_%08X' % addr
         insns, leaders = linear_disassemble_function(md, d, base, addr, end)

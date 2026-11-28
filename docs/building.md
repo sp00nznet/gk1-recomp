@@ -23,12 +23,12 @@ some-folder\
    ```
    robocopy E:\ game /E /XD AVI SVGA WINPATCH
    ```
-3. Replace the CD's `RESOURCE.CFG` (the installer's) with one for VGA and no
-   sound, `game\RESOURCE.CFG`:
+3. Replace the CD's `RESOURCE.CFG` (the installer's) with one for VGA and a
+   Sound Blaster, `game\RESOURCE.CFG` (`MIDNONE.DRV` and `DACNONE.DRV` for none):
    ```
    videoDrv = VGA.DRV
-   soundDrv = MIDNONE.DRV
-   audioDrv = DACNONE.DRV
+   soundDrv = ADL.DRV
+   audioDrv = DACBLAST.DRV
    joyDrv = NO
    patchDir = PATCHES
    ```
@@ -36,7 +36,7 @@ some-folder\
    ```
    py -3 run_lift.py
    ```
-   Expected: 3,772 functions, 0 errors, into `src\recomp\gen\`.
+   Expected: 3,880 functions, 0 errors, into `src\recomp\gen\`.
 5. Build (clang-cl, CMake and Ninja, through the VS x64 environment):
    ```
    build.cmd

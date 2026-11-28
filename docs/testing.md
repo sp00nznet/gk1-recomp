@@ -19,6 +19,7 @@ build\gk1.exe --headless --seconds 228 --keys "17:click@100;163,199:rclick@150;1
 | `--shot S FILE` | save the screen at S seconds (up to 16) |
 | `--keys "S:what,..."` | at S seconds: a key (`enter`, `space`, `esc`, `up`, ..., `key+S` holds it), or the mouse in 320x200 pixels: `click@X;Y`, `rclick@X;Y`, `move@X;Y` |
 | `--log` | log the DOS host's calls |
+| `--mute`, `--wav FILE` | no sound device (`PCRECOMP_MUTE=1` too); the card's mix into a WAV. `SB_LOG=1` traces the card |
 
 Times are real time: the opening runs at the game's own pace.
 

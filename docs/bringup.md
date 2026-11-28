@@ -52,26 +52,42 @@ sound driver with a far call through a code selector whose base is the buffer
 dispatch table through `cs:`.
 
 They are lifted ahead of time. `run_lift.py` lifts each driver in `DRIVERS`
-at a base of its own (0x60000000, 0x60100000), from its entry points (offset
-0, the sound drivers' `cs:` table at 0x28) and embeds its bytes. In pcrecomp's
+at a base of its own (0x60000000 up), from its entry points (offset 0, the
+sound drivers' `cs:` table, the DAC drivers' dispatch table and the interrupt
+handlers they install) and embeds its bytes. In pcrecomp's
 `dos32` (`dos32_config.modules`), a DOS read that fills a buffer with exactly
 one module's bytes records where it was loaded; a call into that buffer, or to
 a small offset while `cs` is that buffer, goes to the lifted copy. The lifter's
 far call takes the selector's base (`CS_BASE`), and `cs:` overrides use it.
 
-Only the silent drivers are lifted, so the game runs with no music, effects or
-speech. The real ones (`SBPRO.DRV`, `DACBLAST.DRV`, ...) would lift the same
-way, but they drive Sound Blaster ports that `dos32` does not emulate.
+The silent drivers and the AdLib and Sound Blaster ones (`ADL.DRV`,
+`DACBLAST.DRV`) are lifted; pcrecomp's `sb.c` is the card they drive
+(pcrecomp#220). `DACBLAST.DRV` needed two things the others did not:
+
+- It finds where it was loaded from its own return address (`mov esi, <return
+  offset>; call 0x1A1`, then `sub esi, [esp]; neg esi`). A lifted call pushes a
+  marker instead, so the lifted copy's 0x1A1 reads the address where the
+  interpreter keeps it (`[0x486C2C]`, stored at 0x4031D0, called through) in the
+  same 25 bytes (`DRIVER_PATCHES`). dos32 still matches the file's own bytes.
+- It runs on `ds` = an alias of its own base (made at init with DPMI 000Ah and
+  0007h, reloaded by its interrupt handlers), so every driver function's data
+  operands go through `DS_BASE`, not only those that load `ds`.
+
+Its interrupt handlers (the card's IRQ at 0x7C2, and five used to find the IRQ)
+are installed from computed addresses (`mov esi, HANDLER; add esi, [base]`),
+which `driver_entries` seeds; dos32 runs a handler in a loaded module since
+pcrecomp#221. It finds its IRQ with a one-byte block at 6,410 Hz and waits
+2048 turns of a loop for it, which `sb.c` answers at once.
 
 ## RESOURCE.CFG
 
 The CD's `RESOURCE.CFG` is the installer's. `tools/setup.ps1` writes the one
-INSTALL would for VGA and no sound:
+INSTALL would for VGA and a Sound Blaster:
 
 ```
 videoDrv = VGA.DRV
-soundDrv = MIDNONE.DRV
-audioDrv = DACNONE.DRV
+soundDrv = ADL.DRV
+audioDrv = DACBLAST.DRV
 joyDrv = NO
 patchDir = PATCHES
 ```

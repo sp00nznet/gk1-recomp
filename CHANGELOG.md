@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   (F11, Alt+Enter), the F10 settings menu and `gk1.ini`, the picture at 4:3, and an Xbox pad
   whose left stick is the mouse (`controller.ini`, pcrecomp#219). `--scale`, `--look`,
   `--fullscreen`, `--windowed`, `--gdi` and `--no-pad`.
+- Sound: Sierra's AdLib music driver (`ADL.DRV`) and Sound Blaster digital driver
+  (`DACBLAST.DRV`, speech and effects) are lifted with the interpreter and play on pcrecomp's
+  emulated Sound Blaster at 220h, IRQ 5, DMA 1, its FM chip on ymfm's OPL3 (pcrecomp#220, and
+  #221 for the driver's interrupt handler). `Setup.cmd`'s `RESOURCE.CFG` names them (a copy
+  set up before is moved over); the silent drivers are still lifted. `--mute` (or
+  `PCRECOMP_MUTE=1`) keeps the sound device closed, `--wav FILE` writes the mix.
 
 ### Fixed
 - The interpreter crashed at start-up whenever the mouse moved over the window before it had

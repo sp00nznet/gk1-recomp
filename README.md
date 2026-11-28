@@ -28,7 +28,11 @@ driver, the build and the host window come from the
   the pad, kept in `gk1.ini`.
 - **An Xbox pad**: the left stick is the mouse, A its left button (the current verb) and B the
   right (the next verb); `controller.ini` beside the exe maps the rest.
-- **A headless mode** for tests: `--headless` with scripted keys, clicks and screen grabs.
+- **Sound**: Sierra's own drivers, lifted with the interpreter, play on pcrecomp's emulated
+  Sound Blaster: the music from `ADL.DRV` on its FM chip (an OPL3 on ymfm), the digital sound
+  (speech and effects) from `DACBLAST.DRV` on its DSP. `--mute` keeps the sound device closed.
+- **A headless mode** for tests: `--headless` with scripted keys, clicks and screen grabs, and
+  `--wav` for what the card played.
 
 The game is shown at 4:3, as its monitors did, 320x200 with tall pixels. The window is
 pcrecomp's `runtime/present`, shared with the other recompiled DOS games.
@@ -53,7 +57,7 @@ pcrecomp toolkit (cloned beside this folder) and
 Visual Studio 2022 with clang-cl, and asks before installing any of them. It
 finds the CD in your drives or asks where it is (`Setup.cmd -GameDir E:\`
 skips the question, `-Yes` answers yes to every install), copies it into
-`game\`, writes a `RESOURCE.CFG` for VGA with no sound, lifts `SIERRA.EXE` and
+`game\`, writes a `RESOURCE.CFG` for VGA and a Sound Blaster, lifts `SIERRA.EXE` and
 builds `build\gk1.exe`. A rerun skips finished steps; if it stops, it says why
 in one sentence and the details are in `setup.log`. Building by hand and the
 command line are in **[docs/building.md](docs/building.md)**.
@@ -70,13 +74,13 @@ and the bookshop, where Gabriel walks and looks where you click.
 | Stage | State |
 |---|---|
 | Version recompiled | the DOS CD's `SIERRA.EXE` (SHA-1 `66c8fe86...`, pinned in `run_lift.py`) |
-| Lift (`run_lift.py`) | 3,772 functions with the drivers, 0 errors |
+| Lift (`run_lift.py`) | 3,880 functions with the drivers, 0 errors |
 | Host (`build/gk1.exe`, 64-bit, clang-cl, pcrecomp `dos32`) | builds |
 | Start-up, resource and patch loading | ✅ |
 | Title screen and its menu | ✅ |
 | Day 1 opening: the "DAY 1" title, the dream narration, Grace in the bookshop | ✅ |
 | In game: the bookshop, the verb cursors, looking, walking | ✅ |
-| Sound, music, speech | off: only the silent drivers (`MIDNONE.DRV`, `DACNONE.DRV`) are lifted |
+| Music, digital sound | ✅ Sierra's `ADL.DRV` and `DACBLAST.DRV`, lifted, on pcrecomp's emulated Sound Blaster: the music, and day 1's opening sounds; a dialogue's speech is not on record yet |
 | Saving and loading, past the bookshop | untested |
 | Headless mode | `--headless`, `--seconds`, `--shot`, `--keys` (keys and mouse clicks); no `--record` yet |
 | Conformance harness | not yet ([ROADMAP.md](ROADMAP.md)) |
