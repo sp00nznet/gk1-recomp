@@ -14,6 +14,7 @@ build\gk1.exe --headless --seconds 228 --keys "17:click@100;163,199:rclick@150;1
 |---|---|
 | `--game DIR` | the game folder, seen by the game as `C:\` (default `game`) |
 | `--headless` | no window |
+| `--scale MODE`, `--look natural\|vivid`, `--fullscreen`, `--windowed`, `--gdi`, `--no-pad` | the window (pcrecomp's presenter): the scaling, the color, fullscreen or not, GDI instead of Direct3D, the pad off |
 | `--seconds S` | quit after S seconds |
 | `--shot S FILE` | save the screen at S seconds (up to 16) |
 | `--keys "S:what,..."` | at S seconds: a key (`enter`, `space`, `esc`, `up`, ..., `key+S` holds it), or the mouse in 320x200 pixels: `click@X;Y`, `rclick@X;Y`, `move@X;Y` |

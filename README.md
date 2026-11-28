@@ -17,6 +17,22 @@ driver, the build and the host window come from the
 
 ![Day 1: Gabriel and Grace in St. George's Rare Books](docs/screenshots/bookshop.png)
 
+## What the remaster adds
+
+- **Its own window**: pcrecomp's shared presenter, Direct3D 11 (GDI if that is missing),
+  resizable, or borderless fullscreen with F11 or Alt+Enter; sharp at any size and on high-DPI
+  screens, and it opens where you left it.
+- **Scaling** (F12): sharp-bilinear by default, smooth, CRT, nearest, or whole multiples only;
+  **vivid color** with F9.
+- **A settings menu** (F10, or right-click beside the picture): scaling, color, fullscreen and
+  the pad, kept in `gk1.ini`.
+- **An Xbox pad**: the left stick is the mouse, A its left button (the current verb) and B the
+  right (the next verb); `controller.ini` beside the exe maps the rest.
+- **A headless mode** for tests: `--headless` with scripted keys, clicks and screen grabs.
+
+The game is shown at 4:3, as its monitors did, 320x200 with tall pixels. The window is
+pcrecomp's `runtime/present`, shared with the other recompiled DOS games.
+
 ## Getting Started
 
 You need **your own copy**: the Gabriel Knight DOS CD (`SIERRA.EXE` and
