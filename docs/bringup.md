@@ -7,8 +7,7 @@ game would hit it too.
 
 ## The copy of the game
 
-The archive.org item `gk-1_20220905` holds `Gabriel Knight Sins Of The Fathers
-(CD DOS).zip`: a file copy of the CD. At its root are the DOS interpreter
+The copy used here is a file copy of the DOS CD. At its root are the DOS interpreter
 (`SIERRA.EXE`), the resources (`RESOURCE.000`, `.MAP`, `.SFX`, `.ALT`), the
 drivers (`*.DRV`), `PATCHES\` and `AUD\` (speech). `SIERRAW.EXE`, `AVI\`,
 `SVGA\` and `WINPATCH\` are the Windows version's and are not used. `GK1\` is
